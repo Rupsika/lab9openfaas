@@ -1,0 +1,230 @@
+LAB 9 – OPENFAAS + PROMETHEUS + CI/CD + TERRAFORM (FINAL EXAM STEPS)
+
+---
+
+## TERMINAL USAGE (IMPORTANT)
+
+Terminal 1 → Minikube + OpenFaaS + Port Forward
+Terminal 2 → Function creation, deploy, invoke
+Terminal 3 → Optional (logs / debugging)
+
+---
+
+## STEP 0: Clone Repository
+
+git clone https://github.com/Rupsika/lab9openfaas.git
+cd lab9openfaas
+
+---
+
+## STEP 1: Check Tools
+
+docker --version
+kubectl version --client
+minikube version
+helm version
+faas-cli version
+
+---
+
+## STEP 2: Install Tools (if missing)
+
+# Docker
+
+sudo apt update
+sudo apt install -y docker.io
+sudo systemctl start docker
+sudo systemctl enable docker
+sudo usermod -aG docker $USER
+newgrp docker
+
+# Minikube
+
+curl -LO https://storage.googleapis.com/minikube/releases/latest/minikube-linux-amd64
+sudo install minikube-linux-amd64 /usr/local/bin/minikube
+
+# kubectl
+
+sudo apt install -y kubectl
+
+# Helm
+
+curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+
+# OpenFaaS CLI
+
+curl -sL https://cli.openfaas.com | sudo sh
+
+---
+
+## STEP 3: Start Minikube
+
+minikube start --driver=docker --memory=4096 --cpus=2
+
+kubectl get nodes
+
+---
+
+## STEP 4: Install OpenFaaS (Helm)
+
+helm repo add openfaas https://openfaas.github.io/faas-netes/
+helm repo update
+
+kubectl create namespace openfaas
+kubectl create namespace openfaas-fn
+
+# If "AlreadyExists" → ignore
+
+helm upgrade openfaas openfaas/openfaas 
+--install 
+--namespace openfaas 
+--set functionNamespace=openfaas-fn 
+--set generateBasicAuth=true
+
+---
+
+## STEP 5: Check Pods
+
+kubectl get pods -n openfaas
+
+# All should be Running
+
+# If error → delete faulty pods:
+
+kubectl delete pod <pod-name> -n openfaas
+
+---
+
+## STEP 6: PORT FORWARD (Terminal 1 – KEEP RUNNING)
+
+kubectl port-forward svc/gateway -n openfaas 8080:8080
+
+---
+
+## STEP 7: Login to OpenFaaS (Terminal 2)
+
+PASSWORD=$(kubectl get secret -n openfaas basic-auth -o jsonpath="{.data.basic-auth-password}" | base64 --decode)
+
+faas-cli login --username admin --password $PASSWORD
+
+---
+
+## STEP 8: Pull Templates
+
+faas-cli template pull
+
+---
+
+## STEP 9: Create Function
+
+faas-cli new hello-fn --lang node18
+
+---
+
+## STEP 10: Edit Function
+
+nano hello-fn/handler.js
+
+module.exports = async (event, context) => {
+return "Hello OpenFaaS - Success";
+};
+
+---
+
+## STEP 11: Fix stack.yaml
+
+nano stack.yaml
+
+provider:
+name: openfaas
+gateway: http://127.0.0.1:8080
+
+functions:
+hello-fn:
+lang: node18
+handler: ./hello-fn
+image: rupsika/hello-fn:latest
+
+---
+
+## STEP 12: FIX DNS (if Docker fails)
+
+sudo nano /etc/resolv.conf
+
+Add:
+nameserver 8.8.8.8
+nameserver 1.1.1.1
+
+sudo systemctl restart docker
+
+---
+
+## STEP 13: Build & Push (Terminal 2)
+
+cd hello-fn
+
+docker login -u rupsika
+docker build -t rupsika/hello-fn:latest .
+docker push rupsika/hello-fn:latest
+
+cd ..
+
+---
+
+## STEP 14: Deploy Function
+
+faas-cli deploy -f stack.yaml
+
+---
+
+## STEP 15: Invoke Function (FINAL OUTPUT)
+
+echo "hi" | faas-cli invoke hello-fn --gateway http://127.0.0.1:8080
+
+---
+
+## STEP 16: Open UI (IMPORTANT)
+
+http://localhost:8080
+
+OR
+
+http://localhost:8080/function/hello-fn
+
+---
+
+## STEP 17: Monitor (Prometheus)
+
+kubectl port-forward svc/prometheus -n openfaas 9090:9090
+
+Open:
+http://localhost:9090
+
+---
+
+## STEP 18: Push to GitHub
+
+git add .
+git commit -m "Lab 9 final working setup"
+git push origin main
+
+---
+
+## FINAL OUTPUT TO SHOW
+
+1. Function output → Hello OpenFaaS - Success
+2. OpenFaaS UI (localhost:8080)
+3. Prometheus dashboard
+4. GitHub repo + pipeline
+
+---
+
+## IMPORTANT NOTES
+
+1. Helm used instead of YAML (404 issue)
+2. "AlreadyExists" is normal
+3. Port-forward must always run
+4. Docker image must be public (Docker Hub)
+5. DNS fix required if Docker fails
+
+---
