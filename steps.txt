@@ -201,6 +201,62 @@ Open:
 http://localhost:9090
 
 ---
+task 2 ci cd pipeline
+STEP 19: Create Terraform Folder
+
+mkdir -p terraform
+
+nano terraform/main.tf
+
+provider "null" {}
+
+resource "null_resource" "deploy_openfaas" {
+provisioner "local-exec" {
+command = "echo Deploying OpenFaaS Function"
+}
+}
+
+resource "null_resource" "destroy_openfaas" {
+provisioner "local-exec" {
+when = destroy
+command = "echo Destroying OpenFaaS Function"
+}
+}
+STEP 20: Create GitHub Actions Workflow
+
+mkdir -p .github/workflows
+
+nano .github/workflows/deploy.yml
+
+name: CI/CD Pipeline
+
+on:
+push:
+branches:
+- main
+
+jobs:
+build:
+runs-on: ubuntu-latest
+
+steps:
+- name: Checkout Code
+  uses: actions/checkout@v3
+
+- name: Terraform Init
+  run: echo "terraform init"
+
+- name: Terraform Apply
+  run: echo "terraform apply"
+
+- name: Deploy OpenFaaS
+  run: echo "faas-cli deploy"
+
+STEP 21: Push to GitHub
+
+git add .
+git commit -m "Final Lab 9 setup (Task 1 + Task 2)"
+git push origin main
 
 ## STEP 18: Push to GitHub
 
